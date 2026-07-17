@@ -1,0 +1,11 @@
+ultralytics>=8.3.0
+roboflow>=1.1.0
+opencv-python>=4.8.0
+pandas>=2.0.0
+numpy>=1.23.0
+matplotlib>=3.7.0
+pyyaml>=6.0
+scikit-learn>=1.2.0
+tensorflow-cpu>=2.13.0
+onnx>=1.14.0
+onnxslim>=0.1.1

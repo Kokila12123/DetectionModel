@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Roadside Trash Camera</title>
+    <!-- Google Fonts: Outfit -->
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-gradient: linear-gradient(135deg, #090d16 0%, #110e2b 100%);
+            --primary: #6366f1;
+            --primary-glow: rgba(99, 102, 241, 0.4);
+            --success: #10b981;
+            --warning: #f59e0b;
+            --error: #ef4444;
+            --text-main: #f8fafc;
+            --text-sub: #94a3b8;
+            --card-bg: rgba(30, 41, 59, 0.4);
+            --card-border: rgba(255, 255, 255, 0.08);
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Outfit', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body {
+            background: var(--bg-gradient);
+            color: var(--text-main);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        header {
+            padding: 16px;
+            text-align: center;
+            backdrop-filter: blur(10px);
+            background: rgba(9, 13, 22, 0.6);
+            border-bottom: 1px solid var(--card-border);
+            z-index: 10;
+        }
+
+        header h1 {
+            font-size: 1.3rem;
+            font-weight: 800;
+            letter-spacing: 0.5px;
+            background: linear-gradient(to right, #a5b4fc, #818cf8);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        header p {
+            font-size: 0.75rem;
+            color: var(--text-sub);
+            margin-top: 2px;
+        }
+
+        main {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            padding: 24px 16px 16px 16px; /* Extra top padding since header is removed */
+            gap: 16px;
+            max-width: 500px;
+            margin: 0 auto;
+            width: 100%;
+            justify-content: flex-start;
+        }
+
+        /* Camera Card wrapper - Using dynamic 55vh height to guarantee fit */
+        .camera-wrapper {
+            width: 100%;
+            height: 55vh;
+            position: relative;
+            background: var(--card-bg);
+            border: 1px solid var(--card-border);
+            border-radius: 24px;
+            overflow: hidden;
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.6);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            border-radius: 24px;
+        }
+
+        /* Guide Line Canvas */
+        canvas.overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 2;
+        }
+
+        /* Shutter flash effect */
+        .shutter-flash {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #fff;
+            opacity: 0;
+            z-index: 5;
+            pointer-events: none;
+        }
+
+        @keyframes flash {
+            0% { opacity: 0; }
+            20% { opacity: 0.8; }
+            100% { opacity: 0; }
+        }
+
+        .camera-error {
+            position: absolute;
+            color: var(--error);
+            font-weight: 600;
+            text-align: center;
+            padding: 20px;
+            z-index: 3;
+            display: none;
+        }
+
+        /* Controls / Button Section */
+        .button-section {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            padding-bottom: 8px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 16px;
+            border-radius: 16px;
+            border: none;
+            font-size: 1rem;
+            font-weight: 800;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            transition: all 0.2s ease;
+        }
+
+        #captureBtn {
+            background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+            color: #fff;
+            box-shadow: 0 4px 20px var(--primary-glow);
+        }
+
+        #captureBtn:active {
+            transform: scale(0.98);
+            filter: brightness(1.1);
+        }
+
+        #captureBtn:disabled {
+            background: #334155;
+            color: #64748b;
+            box-shadow: none;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: rgba(255, 255, 255, 0.05);
+            color: var(--text-main);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            padding: 12px;
+            font-size: 0.9rem;
+        }
+
+        .btn-secondary:active {
+            background: rgba(255, 255, 255, 0.1);
+        }
+
+        /* Toast notifications */
+        .toast {
+            position: absolute;
+            top: 80px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-20px);
+            background: rgba(15, 23, 42, 0.9);
+            border: 1px solid var(--primary);
+            padding: 12px 24px;
+            border-radius: 30px;
+            color: #fff;
+            font-weight: 600;
+            font-size: 0.9rem;
+            z-index: 100;
+            opacity: 0;
+            pointer-events: none;
+            transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+            box-shadow: 0 10px 25px rgba(0,0,0,0.5);
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .toast.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        .toast.success {
+            border-color: var(--success);
+            color: var(--success);
+        }
+
+        .toast.error {
+            border-color: var(--error);
+            color: var(--error);
+        }
+
+        /* Spinner */
+        .spinner {
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body>
+
+    <main>
+        <!-- Toast for status messages -->
+        <div id="toast" class="toast"></div>
+
+        <!-- Camera Section -->
+        <div class="camera-wrapper">
+            <div id="shutter" class="shutter-flash"></div>
+            <div id="cameraError" class="camera-error">Camera Access Required. Please enable permissions in browser.</div>
+            <video id="video" autoplay playsinline muted></video>
+            <canvas id="guideCanvas" class="overlay"></canvas>
+        </div>
+
+        <!-- Actions Section -->
+        <div class="button-section">
+            <button id="captureBtn" class="btn">
+                <span>Capture & Upload</span>
+            </button>
+            <button id="switchCameraBtn" class="btn btn-secondary">
+                Switch Camera
+            </button>
+        </div>
+    </main>
+
+    <script>
+        const video = document.getElementById('video');
+        const guideCanvas = document.getElementById('guideCanvas');
+        const ctx = guideCanvas.getContext('2d');
+        const shutter = document.getElementById('shutter');
+        const toast = document.getElementById('toast');
+        
+        const captureBtn = document.getElementById('captureBtn');
+        const switchCameraBtn = document.getElementById('switchCameraBtn');
+
+        let currentStream = null;
+        let facingMode = "environment"; // Default to back camera for vehicle testing
+
+        // Static parameters sent to server
+        const ROI_TOP = 0.35;    // Horizon cutoff (keep bottom 65%)
+        const ROI_BOTTOM = 1.0;   // Keep bottom all the way (no vehicle dashboard cutout needed on RoadDataset)
+        const CONF_THRESH = 0.25; // Confidence threshold
+
+        // Resize the guide overlay canvas to match video dimensions
+        function resizeOverlay() {
+            guideCanvas.width = video.videoWidth || 640;
+            guideCanvas.height = video.videoHeight || 480;
+            drawGuideLines();
+        }
+
+        // Draw guidelines matching the road filter on screen
+        function drawGuideLines() {
+            const w = guideCanvas.width;
+            const h = guideCanvas.height;
+            ctx.clearRect(0, 0, w, h);
+
+            // Draw Horizon line (Orange)
+            const yTop = ROI_TOP * h;
+            ctx.strokeStyle = '#f97316';
+            ctx.lineWidth = 3;
+            ctx.setLineDash([5, 5]);
+            ctx.beginPath();
+            ctx.moveTo(0, yTop);
+            ctx.lineTo(w, yTop);
+            ctx.stroke();
+
+            // Write Horizon Label
+            ctx.fillStyle = '#f97316';
+            ctx.font = 'bold 12px Outfit, sans-serif';
+            ctx.fillText("Horizon Line", 10, yTop - 8);
+        }
+
+        // Start the camera stream
+        async function startCamera() {
+            if (currentStream) {
+                currentStream.getTracks().forEach(track => track.stop());
+            }
+
+            const constraints = {
+                video: {
+                    facingMode: facingMode,
+                    width: { ideal: 1280 },
+                    height: { ideal: 720 }
+                }
+            };
+
+            try {
+                const stream = await navigator.mediaDevices.getUserMedia(constraints);
+                currentStream = stream;
+                video.srcObject = stream;
+                document.getElementById('cameraError').style.display = 'none';
+                
+                video.onloadedmetadata = () => {
+                    video.play();
+                    setTimeout(resizeOverlay, 500);
+                };
+            } catch (err) {
+                console.error("Error accessing camera: ", err);
+                document.getElementById('cameraError').style.display = 'block';
+            }
+        }
+
+        switchCameraBtn.addEventListener('click', () => {
+            facingMode = facingMode === "user" ? "environment" : "user";
+            startCamera();
+        });
+
+        // Show a clean toast notification
+        function showToast(message, type = 'success') {
+            toast.textContent = message;
+            toast.className = `toast show ${type}`;
+            setTimeout(() => {
+                toast.classList.remove('show');
+            }, 3000);
+        }
+
+        // Capture frame and upload to Flask server
+        captureBtn.addEventListener('click', async () => {
+            if (!video.videoWidth) return;
+
+            // Trigger shutter flash animation
+            shutter.style.animation = 'none';
+            shutter.offsetHeight; // trigger reflow
+            shutter.style.animation = 'flash 0.4s ease-out';
+
+            // Setup loading state on button
+            captureBtn.disabled = true;
+            const originalText = captureBtn.innerHTML;
+            captureBtn.innerHTML = '<div class="spinner"></div><span>Uploading to Server...</span>';
+
+            // Draw current frame to offscreen canvas to export as JPEG
+            const captureCanvas = document.createElement('canvas');
+            captureCanvas.width = video.videoWidth;
+            captureCanvas.height = video.videoHeight;
+            const captureCtx = captureCanvas.getContext('2d');
+            captureCtx.drawImage(video, 0, 0, captureCanvas.width, captureCanvas.height);
+
+            // Convert to JPEG blob
+            captureCanvas.toBlob(async (blob) => {
+                const formData = new FormData();
+                formData.append('image', blob, 'road_capture.jpg');
+                formData.append('roi_top', ROI_TOP);
+                formData.append('roi_bottom', ROI_BOTTOM);
+                formData.append('conf', CONF_THRESH);
+
+                try {
+                    const response = await fetch('/detect', {
+                        method: 'POST',
+                        body: formData
+                    });
+
+                    const data = await response.json();
+
+                    if (data.success) {
+                        const count = data.detections.length;
+                        if (count > 0) {
+                            const details = data.detections.map(d => d.category.replace('_', ' ')).join(', ');
+                            showToast(`Saved to Laptop! Found: ${details}`, 'success');
+                        } else {
+                            showToast("Saved to Laptop! Road is clean.", 'success');
+                        }
+                    } else {
+                        showToast("Upload Error: " + (data.error || "Unknown"), 'error');
+                    }
+                } catch (err) {
+                    console.error("Error connecting to server:", err);
+                    showToast("Network Error: Check Wi-Fi connection.", 'error');
+                } finally {
+                    captureBtn.disabled = false;
+                    captureBtn.innerHTML = originalText;
+                }
+            }, 'image/jpeg', 0.85);
+        });
+
+        // Initial setup
+        window.addEventListener('resize', resizeOverlay);
+        startCamera();
+    </script>
+</body>
+</html>

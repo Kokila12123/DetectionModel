@@ -1,0 +1,34 @@
+# Virtual Environment
+venv/
+.venv/
+Env/
+env/
+
+# Python Cache
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Large Datasets (both processed Roboflow and custom RoadDataset)
+dataset/
+RoadDataset/
+
+# Local training runs by Ultralytics
+runs/
+
+# Temporary prediction outputs and inspection images
+outputs/predictions/
+outputs/auto_label_verify/
+outputs/temp_inspect/
+web_demo/static/uploads/
+web_demo/static/uploads/*
+!web_demo/static/uploads/.gitkeep
+
+# Pretrained base model weights (downloaded dynamically by script)
+yolo11*.pt
+yolov8*.pt
+yolo26*.pt
+
+# Local test scripts & calibrations
+test_detect_route.py
+*.npy
